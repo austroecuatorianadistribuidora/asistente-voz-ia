@@ -136,17 +136,24 @@ textarea:focus-visible {
 .mode-badge {
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--accent-speak);
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: rgba(217, 160, 102, 0.1);
+  border: 1px solid rgba(217, 160, 102, 0.32);
   white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.mode-badge:hover {
+  background: rgba(217, 160, 102, 0.18);
+  border-color: rgba(217, 160, 102, 0.55);
 }
 
 .mode-badge.is-ai {
   color: var(--accent-listen);
-  border-color: rgba(62, 168, 155, 0.35);
+  background: rgba(62, 168, 155, 0.1);
+  border-color: rgba(62, 168, 155, 0.38);
 }
 
 .icon-btn {
@@ -265,7 +272,7 @@ textarea:focus-visible {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.12s ease-out, filter 0.4s var(--ease-out);
+  transition: opacity 0.08s ease-out, filter 0.4s var(--ease-out);
   pointer-events: none;
 }
 
@@ -273,9 +280,12 @@ textarea:focus-visible {
   opacity: 1;
 }
 
-.avatar-frame-layer[data-frame="blink"],
+.avatar-frame-layer[data-frame="blink"] {
+  transition: opacity 0.07s ease-in-out, filter 0.4s var(--ease-out);
+}
+
 .avatar-frame-layer[data-frame="smile"] {
-  transition: opacity 0.09s ease-in-out, filter 0.4s var(--ease-out);
+  transition: opacity 0.18s ease-in-out, filter 0.4s var(--ease-out);
 }
 
 .avatar-video {
@@ -300,7 +310,7 @@ textarea:focus-visible {
 
 /* Estados visuales del avatar */
 body[data-state="idle"] .avatar-motion-layer {
-  animation: gentle-breathe 6.2s ease-in-out infinite;
+  animation: gentle-breathe 5.2s ease-in-out infinite;
 }
 
 body[data-state="listening"] .aura-ring--inner {
@@ -317,7 +327,7 @@ body[data-state="listening"] .avatar-frame {
 }
 
 body[data-state="listening"] .avatar-motion-layer {
-  animation: attentive-listen 3.4s ease-in-out infinite;
+  animation: attentive-listen 3.2s ease-in-out infinite;
 }
 
 body[data-state="thinking"] .aura-ring--inner {
@@ -331,7 +341,7 @@ body[data-state="thinking"] .avatar-frame-layer {
 }
 
 body[data-state="thinking"] .avatar-motion-layer {
-  animation: thoughtful-tilt 4s ease-in-out infinite;
+  animation: thoughtful-tilt 3.8s ease-in-out infinite;
 }
 
 body[data-state="speaking"] .aura-ring--inner {
@@ -349,10 +359,10 @@ body[data-state="speaking"] .avatar-frame {
 
 @keyframes gentle-breathe {
   0%, 100% {
-    transform: scale(1.03) translateY(0);
+    transform: scale(1.035) translateY(0) rotate(-0.45deg);
   }
   50% {
-    transform: scale(1.055) translateY(-1.5px);
+    transform: scale(1.065) translateY(-2.5px) rotate(0.55deg);
   }
 }
 
@@ -923,4 +933,42 @@ body[data-state="listening"] .mic-btn .stop-icon {
   .visualizer-wrap {
     height: 40px;
   }
+}
+
+.chip-btn--accent {
+  color: var(--accent-speak);
+  border-color: rgba(217, 160, 102, 0.35);
+  background: rgba(217, 160, 102, 0.08);
+}
+
+.chip-btn--accent:hover {
+  color: var(--text);
+  border-color: rgba(217, 160, 102, 0.6);
+  background: rgba(217, 160, 102, 0.16);
+}
+
+.test-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gemini-status {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.gemini-status.is-ok {
+  color: var(--accent-listen);
+}
+
+.gemini-status.is-err {
+  color: var(--danger);
+}
+
+.field-help a {
+  color: var(--accent-speak);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

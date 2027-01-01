@@ -46,6 +46,9 @@
     inlineAlert: document.getElementById('inlineAlert'),
     waveformCanvas: document.getElementById('waveformCanvas'),
     avatarMicTrigger: document.getElementById('avatarMicTrigger'),
+    avatarMotionLayer: document.getElementById('avatarMotionLayer'),
+    avatarFrameLayers: Array.from(document.querySelectorAll('.avatar-frame-layer')),
+    avatarVideo: document.getElementById('avatarVideo'),
     micBtn: document.getElementById('micBtn'),
     muteBtn: document.getElementById('muteBtn'),
     muteIconOn: document.getElementById('muteIconOn'),
@@ -68,7 +71,10 @@
     rateValue: document.getElementById('rateValue'),
     langSelect: document.getElementById('langSelect'),
     apiKeyInput: document.getElementById('apiKeyInput'),
+    testGeminiBtn: document.getElementById('testGeminiBtn'),
+    geminiTestStatus: document.getElementById('geminiTestStatus'),
     personaInput: document.getElementById('personaInput'),
+    didApiKeyInput: document.getElementById('didApiKeyInput'),
     saveSettingsBtn: document.getElementById('saveSettingsBtn'),
   };
 
@@ -94,6 +100,8 @@
   let blinkTimer = null;
   let lipSyncTimer = null;
   let smileTimeout = null;
+  let idleSmileTimer = null;
+  let speakFallbackTimer = null;
   let lastBoundaryAt = 0;
 
   // Datos curiosos locales
@@ -109,13 +117,22 @@
   init();
 
   function init() {
+    preloadAvatarFrames();
     applySettingsUI();
     renderHistory();
     bindEvents();
     initVoices();
     startVisualizerLoop();
     scheduleNextBlink();
+    scheduleIdleSmile();
     registerServiceWorker();
+  }
+
+  function preloadAvatarFrames() {
+    dom.avatarFrameLayers.forEach((img) => {
+      const preload = new Image();
+      preload.src = img.getAttribute('src');
+    });
   }
 
   function registerServiceWorker() {
@@ -174,7 +191,7 @@
     } else if (hasDidKey) {
       dom.modeBadge.textContent = 'D-ID video activo';
     } else {
-      dom.modeBadge.textContent = 'Modo local animado';
+      dom.modeBadge.textContent = 'Conectar Gemini IA';
     }
     dom.modeBadge.classList.toggle('is-ai', hasApiKey || hasDidKey);
   }
@@ -241,12 +258,37 @@
     });
 
     dom.quickPrompts.addEventListener('click', (e) => {
+      const demoBtn = e.target.closest('[data-demo]');
+      if (demoBtn) {
+        clearAlert();
+        stopListening();
+        const demoText = 'Hola, soy Aria. Ahora puedo parpadear, sonreír, mover los labios y gesticular mientras te hablo. ¿Qué te gustaría preguntarme hoy?';
+        addMessage('assistant', demoText);
+        showCaption('Aria', demoText);
+        speakText(demoText);
+        return;
+      }
       const btn = e.target.closest('[data-prompt]');
       if (!btn) return;
       clearAlert();
       stopListening();
       handleUserMessage(btn.dataset.prompt);
     });
+
+    dom.modeBadge.addEventListener('click', () => {
+      applySettingsUI();
+      populateVoiceSelect();
+      if (dom.geminiTestStatus) {
+        dom.geminiTestStatus.textContent = '';
+        dom.geminiTestStatus.className = 'gemini-status';
+      }
+      dom.settingsBackdrop.hidden = false;
+      window.setTimeout(() => dom.apiKeyInput && dom.apiKeyInput.focus(), 60);
+    });
+
+    if (dom.testGeminiBtn) {
+      dom.testGeminiBtn.addEventListener('click', testGeminiConnection);
+    }
 
     dom.toggleTranscriptBtn.addEventListener('click', () => {
       const open = dom.transcriptPanel.hidden;
@@ -269,6 +311,10 @@
     dom.openSettingsBtn.addEventListener('click', () => {
       applySettingsUI();
       populateVoiceSelect();
+      if (dom.geminiTestStatus) {
+        dom.geminiTestStatus.textContent = '';
+        dom.geminiTestStatus.className = 'gemini-status';
+      }
       dom.settingsBackdrop.hidden = false;
     });
 
@@ -386,18 +432,29 @@
 
   function scheduleNextBlink() {
     window.clearTimeout(blinkTimer);
-    const delayMs = 3100 + Math.random() * 2600;
+    const delayMs = 2400 + Math.random() * 2000;
     blinkTimer = window.setTimeout(() => {
-      if (currentState !== 'speaking' && dom.avatarVideo.hidden) {
+      if (currentState !== 'speaking' && dom.avatarVideo && dom.avatarVideo.hidden) {
         const previous = currentFrame === 'blink' ? 'idle' : currentFrame;
         setAvatarFrame('blink');
         window.setTimeout(() => {
           if (currentState !== 'speaking') {
             setAvatarFrame(currentState === 'listening' ? 'smile' : previous);
           }
-        }, 145);
+        }, 155);
       }
       scheduleNextBlink();
+    }, delayMs);
+  }
+
+  function scheduleIdleSmile() {
+    window.clearTimeout(idleSmileTimer);
+    const delayMs = 7500 + Math.random() * 5500;
+    idleSmileTimer = window.setTimeout(() => {
+      if (currentState === 'idle' && dom.avatarVideo && dom.avatarVideo.hidden) {
+        showBriefSmile(2200);
+      }
+      scheduleIdleSmile();
     }, delayMs);
   }
 
@@ -428,7 +485,7 @@
       const nextFrame = sequence[step % sequence.length];
       step += 1;
       setAvatarFrame(nextFrame);
-    }, 155);
+    }, 150);
   }
 
   function stopLipSync() {
@@ -436,9 +493,13 @@
       window.clearInterval(lipSyncTimer);
       lipSyncTimer = null;
     }
+    if (speakFallbackTimer) {
+      window.clearTimeout(speakFallbackTimer);
+      speakFallbackTimer = null;
+    }
   }
 
-  function showBriefSmile(durationMs = 1500) {
+  function showBriefSmile(durationMs = 1600) {
     window.clearTimeout(smileTimeout);
     setAvatarFrame('smile');
     smileTimeout = window.setTimeout(() => {
@@ -447,20 +508,34 @@
     }, durationMs);
   }
 
-  async function speakText(text) {
-    if (settings.muted) {
-      setState('idle');
-      return;
-    }
+  function estimateSpeechDurationMs(text) {
+    const words = (text || '').trim().split(/\s+/).filter(Boolean).length;
+    const rate = Math.max(0.7, Number(settings.rate) || 1);
+    return Math.min(24000, Math.max(2400, (words * 420) / rate));
+  }
 
-    // Si hay clave API de D-ID configurada, intentamos generar video con lip-sync real
-    if (settings.didApiKey && settings.didApiKey.trim()) {
+  async function speakText(text) {
+    // Si hay clave API de D-ID configurada y no está silenciado, intentamos video MP4 real
+    if (!settings.muted && settings.didApiKey && settings.didApiKey.trim()) {
       const played = await trySpeakWithDID(text);
       if (played) return;
     }
 
-    if (!('speechSynthesis' in window)) {
-      setState('idle');
+    // Iniciamos animación labial y gestos de inmediato (evita fallos de onstart en móviles)
+    setState('speaking');
+    startLipSync(text);
+
+    const finishSpeaking = () => {
+      stopLipSync();
+      if (currentState === 'speaking') {
+        setState('idle');
+        showBriefSmile(1700);
+      }
+    };
+
+    speakFallbackTimer = window.setTimeout(finishSpeaking, estimateSpeechDurationMs(text));
+
+    if (settings.muted || !('speechSynthesis' in window)) {
       return;
     }
 
@@ -476,11 +551,6 @@
     utterance.rate = settings.rate;
     utterance.pitch = 1.02;
 
-    utterance.onstart = () => {
-      setState('speaking');
-      startLipSync(text);
-    };
-
     utterance.onboundary = (event) => {
       if (currentState !== 'speaking') return;
       lastBoundaryAt = Date.now();
@@ -489,16 +559,11 @@
     };
 
     utterance.onend = () => {
-      stopLipSync();
-      if (currentState === 'speaking') {
-        setState('idle');
-        showBriefSmile(1600);
-      }
+      finishSpeaking();
     };
 
     utterance.onerror = () => {
-      stopLipSync();
-      if (currentState === 'speaking') setState('idle');
+      // Mantenemos el temporizador breve solo si no fue cancelado manualmente
     };
 
     window.speechSynthesis.speak(utterance);
@@ -837,34 +902,89 @@
     speakText(reply);
   }
 
-  async function askGemini(userText) {
-    const recent = history.slice(-10).map((item) => ({
-      role: item.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: item.text }],
-    }));
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(settings.apiKey.trim())}`;
+  async function callGeminiModel(apiKey, model, payload) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: settings.persona || DEFAULT_SETTINGS.persona }],
-        },
-        contents: [...recent, { role: 'user', parts: [{ text: userText }] }],
-      }),
+      body: JSON.stringify(payload),
     });
-
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      let detail = `HTTP ${res.status}`;
+      try {
+        const errData = await res.json();
+        if (errData?.error?.message) detail = errData.error.message;
+      } catch {
+        // Ignoramos si no hay JSON de error
+      }
+      throw new Error(detail);
     }
-
     const data = await res.json();
     const candidate = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!candidate) {
-      throw new Error('Respuesta vacía');
+      throw new Error('Respuesta vacía de Gemini');
     }
     return candidate.trim();
+  }
+
+  async function askGemini(userText) {
+    const apiKey = (settings.apiKey || '').trim();
+    // history ya incluye el mensaje del usuario recién agregado; evitamos duplicarlo
+    const priorHistory = history.slice(-12, -1);
+    const contents = [
+      ...priorHistory.map((item) => ({
+        role: item.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: item.text }],
+      })),
+      { role: 'user', parts: [{ text: userText }] },
+    ];
+
+    const payload = {
+      systemInstruction: {
+        parts: [{ text: settings.persona || DEFAULT_SETTINGS.persona }],
+      },
+      contents,
+    };
+
+    try {
+      return await callGeminiModel(apiKey, 'gemini-2.5-flash', payload);
+    } catch {
+      return callGeminiModel(apiKey, 'gemini-2.0-flash', payload);
+    }
+  }
+
+  async function testGeminiConnection() {
+    const key = (dom.apiKeyInput && dom.apiKeyInput.value.trim()) || '';
+    if (!dom.geminiTestStatus) return;
+    if (!key) {
+      dom.geminiTestStatus.textContent = 'Pega tu clave primero.';
+      dom.geminiTestStatus.className = 'gemini-status is-err';
+      return;
+    }
+
+    dom.geminiTestStatus.textContent = 'Probando conexión...';
+    dom.geminiTestStatus.className = 'gemini-status';
+    dom.testGeminiBtn.disabled = true;
+
+    try {
+      const payload = {
+        contents: [{ role: 'user', parts: [{ text: 'Di solamente: OK' }] }],
+      };
+      try {
+        await callGeminiModel(key, 'gemini-2.5-flash', payload);
+      } catch {
+        await callGeminiModel(key, 'gemini-2.0-flash', payload);
+      }
+      settings.apiKey = key;
+      saveSettings();
+      dom.geminiTestStatus.textContent = '✓ Conectado y guardado';
+      dom.geminiTestStatus.className = 'gemini-status is-ok';
+    } catch (err) {
+      dom.geminiTestStatus.textContent = `Error: ${err.message}`;
+      dom.geminiTestStatus.className = 'gemini-status is-err';
+    } finally {
+      dom.testGeminiBtn.disabled = false;
+    }
   }
 
   // Motor local inteligente en español (funciona sin claves)

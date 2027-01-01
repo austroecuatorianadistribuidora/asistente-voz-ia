@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body data-state="idle">
   <div class="app-shell">
@@ -29,7 +29,7 @@
       </div>
 
       <div class="topbar-actions">
-        <span id="modeBadge" class="mode-badge" title="Modo de respuesta activo">Modo local</span>
+        <button id="modeBadge" class="mode-badge" type="button" title="Configurar API de Gemini">Conectar Gemini IA</button>
         <button id="toggleTranscriptBtn" class="icon-btn" type="button" aria-label="Mostrar u ocultar conversación" aria-expanded="false" aria-controls="transcriptPanel">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -83,9 +83,9 @@
 
         <!-- Sugerencias rápidas -->
         <div class="quick-prompts" id="quickPrompts" aria-label="Preguntas rápidas">
+          <button class="chip-btn chip-btn--accent" type="button" data-demo="true">Probar voz y gestos</button>
           <button class="chip-btn" type="button" data-prompt="¿Qué hora y fecha es en Ecuador?">Hora y fecha</button>
           <button class="chip-btn" type="button" data-prompt="¿Qué puedes hacer por mí?">¿Qué puedes hacer?</button>
-          <button class="chip-btn" type="button" data-prompt="Pon un temporizador de 10 segundos">Temporizador 10s</button>
           <button class="chip-btn" type="button" data-prompt="Cuéntame un dato curioso">Dato curioso</button>
         </div>
 
@@ -198,9 +198,13 @@
           </div>
 
           <div class="field field--separator">
-            <label for="apiKeyInput" class="field-label">Clave API de Gemini (opcional)</label>
+            <label for="apiKeyInput" class="field-label">Clave API de Gemini</label>
             <input id="apiKeyInput" class="field-input" type="password" placeholder="AIza..." autocomplete="off">
-            <p class="field-help">Se guarda únicamente en tu navegador (`localStorage`). Sin clave, Aria usa su modo local inteligente.</p>
+            <div class="test-row">
+              <button id="testGeminiBtn" class="chip-btn" type="button">Probar conexión</button>
+              <span id="geminiTestStatus" class="gemini-status" aria-live="polite"></span>
+            </div>
+            <p class="field-help">Obtén tu clave gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>. Se guarda únicamente en tu dispositivo (`localStorage`), nunca en GitHub.</p>
           </div>
 
           <div class="field">
@@ -222,6 +226,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
