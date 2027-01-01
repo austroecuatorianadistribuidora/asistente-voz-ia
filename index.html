@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aria — Asistente Virtual de Voz con IA</title>
+  <meta name="description" content="Asistente virtual interactivo de voz en español con avatar generado por inteligencia artificial, reconocimiento de voz en tiempo real y síntesis de voz natural.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-state="idle">
+  <div class="app-shell">
+    <!-- Barra superior minimalista -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">Aria</span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-role">Asistente de voz</span>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="modeBadge" class="mode-badge" title="Modo de respuesta activo">Modo local</span>
+        <button id="toggleTranscriptBtn" class="icon-btn" type="button" aria-label="Mostrar u ocultar conversación" aria-expanded="false" aria-controls="transcriptPanel">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>
+        <button id="openSettingsBtn" class="icon-btn" type="button" aria-label="Abrir configuración">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Escenario principal centrado -->
+    <main class="stage">
+      <div class="stage-content">
+        <!-- Avatar IA con anillos reactivos al audio -->
+        <div class="avatar-stage" id="avatarStage">
+          <div class="aura-ring aura-ring--outer" aria-hidden="true"></div>
+          <div class="aura-ring aura-ring--inner" aria-hidden="true"></div>
+          <button id="avatarMicTrigger" class="avatar-frame" type="button" aria-label="Tocar para hablar con Aria">
+            <img src="assets/avatar.png" alt="Retrato de Aria, asistente virtual de voz" class="avatar-img" id="avatarImg">
+            <span class="avatar-vignette" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <!-- Estado y respuesta activa -->
+        <div class="status-block" aria-live="polite">
+          <h1 class="status-title" id="statusTitle">¿En qué puedo ayudarte?</h1>
+          <p class="status-subtitle" id="statusSubtitle">Presiona el micrófono o la barra espaciadora para hablar.</p>
+        </div>
+
+        <!-- Visualizador minimalista de onda de audio -->
+        <div class="visualizer-wrap" aria-hidden="true">
+          <canvas id="waveformCanvas" width="360" height="52"></canvas>
+        </div>
+
+        <!-- Subtítulo en vivo de lo escuchado o respondido -->
+        <div class="caption-box" id="captionBox" hidden>
+          <p class="caption-label" id="captionLabel"></p>
+          <p class="caption-text" id="captionText"></p>
+        </div>
+
+        <!-- Sugerencias rápidas -->
+        <div class="quick-prompts" id="quickPrompts" aria-label="Preguntas rápidas">
+          <button class="chip-btn" type="button" data-prompt="¿Qué hora y fecha es en Ecuador?">Hora y fecha</button>
+          <button class="chip-btn" type="button" data-prompt="¿Qué puedes hacer por mí?">¿Qué puedes hacer?</button>
+          <button class="chip-btn" type="button" data-prompt="Pon un temporizador de 10 segundos">Temporizador 10s</button>
+          <button class="chip-btn" type="button" data-prompt="Cuéntame un dato curioso">Dato curioso</button>
+        </div>
+
+        <!-- Aviso de error/estado de compatibilidad -->
+        <p class="inline-alert" id="inlineAlert" role="alert" hidden></p>
+      </div>
+
+      <!-- Barra inferior de controles (Voz + Texto) -->
+      <div class="control-dock">
+        <form id="textForm" class="text-form" autocomplete="off">
+          <label for="textInput" class="sr-only">Escribe un mensaje para Aria</label>
+          <input id="textInput" class="text-input" type="text" placeholder="Escribe un mensaje o pregunta..." maxlength="500">
+          <button id="sendBtn" class="send-btn" type="submit" aria-label="Enviar mensaje">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </form>
+
+        <div class="voice-controls">
+          <button id="muteBtn" class="circle-btn circle-btn--secondary" type="button" aria-label="Silenciar voz de respuesta" aria-pressed="false" title="Silenciar / activar voz">
+            <svg id="muteIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="muteIconOff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <button id="micBtn" class="mic-btn" type="button" aria-label="Activar micrófono">
+            <svg class="mic-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+            <svg class="stop-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
+          </button>
+
+          <button id="stopSpeakBtn" class="circle-btn circle-btn--secondary" type="button" aria-label="Detener voz" title="Detener respuesta" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Panel lateral de historial de conversación -->
+    <aside id="transcriptPanel" class="drawer" aria-label="Historial de conversación" hidden>
+      <div class="drawer-header">
+        <h2 class="drawer-title">Conversación</h2>
+        <div class="drawer-header-actions">
+          <button id="clearHistoryBtn" class="text-action-btn" type="button">Limpiar</button>
+          <button id="closeTranscriptBtn" class="icon-btn" type="button" aria-label="Cerrar conversación">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="transcriptList" class="transcript-list">
+        <p class="transcript-empty" id="transcriptEmpty">Tus mensajes y respuestas de voz aparecerán aquí.</p>
+      </div>
+    </aside>
+
+    <!-- Modal de configuración -->
+    <div id="settingsBackdrop" class="modal-backdrop" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="drawer-header">
+          <h2 id="settingsTitle" class="drawer-title">Configuración</h2>
+          <button id="closeSettingsBtn" class="icon-btn" type="button" aria-label="Cerrar configuración">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="settings-body">
+          <div class="field">
+            <label for="voiceSelect" class="field-label">Voz en español</label>
+            <select id="voiceSelect" class="field-input"></select>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="rateRange" class="field-label">Velocidad de voz</label>
+              <span id="rateValue" class="field-value">1.0×</span>
+            </div>
+            <input id="rateRange" class="field-range" type="range" min="0.7" max="1.4" step="0.05" value="1">
+          </div>
+
+          <div class="field">
+            <label for="langSelect" class="field-label">Idioma de reconocimiento</label>
+            <select id="langSelect" class="field-input">
+              <option value="es-EC">Español (Ecuador)</option>
+              <option value="es-ES">Español (España)</option>
+              <option value="es-MX">Español (México)</option>
+              <option value="es-US">Español (Latinoamérica)</option>
+            </select>
+          </div>
+
+          <div class="field field--separator">
+            <label for="apiKeyInput" class="field-label">Clave API de Gemini (opcional)</label>
+            <input id="apiKeyInput" class="field-input" type="password" placeholder="AIza..." autocomplete="off">
+            <p class="field-help">Se guarda únicamente en tu navegador (`localStorage`). Sin clave, Aria usa su modo local inteligente.</p>
+          </div>
+
+          <div class="field">
+            <label for="personaInput" class="field-label">Instrucción del asistente (opcional)</label>
+            <textarea id="personaInput" class="field-input field-textarea" rows="2" placeholder="Ej: Responde siempre de forma breve, cálida y en español de Ecuador."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="saveSettingsBtn" class="primary-btn" type="button">Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
