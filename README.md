@@ -4,7 +4,9 @@ Asistente virtual interactivo de voz en español con **avatar fotorrealista gene
 
 ## Características
 
-- **Avatar personalizado** (`assets/avatar.png`) con anillos reactivos al nivel real del micrófono y estados visuales claros (*escuchando*, *pensando*, *hablando*).
+- **Avatar animado personalizado** (`assets/`) con **5 fotogramas alineados** del mismo rostro: neutro (`avatar.png`), parpadeo (`avatar_blink.jpg`), habla abierta (`avatar_talk_open.jpg`), vocal redondeada (`avatar_talk_o.jpg`) y sonrisa (`avatar_smile.jpg`).
+- **Movimiento de labios y gestos en tiempo real**: sincronización labial con `speechSynthesis` (`onboundary` + cadencia silábica), parpadeo natural aleatorio, sonrisas al escuchar/terminar y micro-movimientos de cabeza al hablar.
+- **Video con lip-sync hiperrealista opcional (D-ID)**: en **Configuración** puedes pegar una clave API de D-ID (`localStorage`) para generar video MP4 parlante real. Sin clave, usa automáticamente la animación facial local gratuita.
 - **Voz bidireccional en español** (`es-EC` por defecto, con soporte para `es-ES`, `es-MX`, `es-US`):
   - Reconocimiento de voz con **Web Speech API**.
   - Lectura en voz alta con **SpeechSynthesis**, selección de voz y control de velocidad.
@@ -29,9 +31,13 @@ Luego abre `http://localhost:8080` en **Chrome** o **Edge** (recomendados para W
 ```text
 asistente-voz-ia/
 ├── assets/
-│   └── avatar.png      # Rostro/avatar de Aria
-├── index.html          # Interfaz principal
-├── styles.css          # Sistema de diseño y animaciones reactivas
-├── app.js              # Voz, visualizador, modo local y conexión opcional con Gemini
+│   ├── avatar.png          # Rostro base (neutro)
+│   ├── avatar_blink.jpg    # Parpadeo natural
+│   ├── avatar_talk_open.jpg# Hablando (boca abierta / A-E-I)
+│   ├── avatar_talk_o.jpg   # Hablando (vocal O-U)
+│   └── avatar_smile.jpg    # Sonrisa cálida
+├── index.html              # Interfaz principal
+├── styles.css              # Sistema de diseño y animaciones reactivas
+├── app.js                  # Voz, lip-sync, gestos, visualizador, Gemini y D-ID opcional
 └── README.md
 ```

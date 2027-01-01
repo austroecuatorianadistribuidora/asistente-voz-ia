@@ -89,6 +89,13 @@
   let rafId = null;
   let animPhase = 0;
 
+  // Animación facial (parpadeo + lip-sync + gestos)
+  let currentFrame = 'idle';
+  let blinkTimer = null;
+  let lipSyncTimer = null;
+  let smileTimeout = null;
+  let lastBoundaryAt = 0;
+
   // Datos curiosos locales
   const FUN_FACTS = [
     'Ecuador lleva su nombre por la línea ecuatorial que atraviesa el país, y en la provincia de Pichincha puedes pararte con un pie en cada hemisferio.',
@@ -107,6 +114,7 @@
     bindEvents();
     initVoices();
     startVisualizerLoop();
+    scheduleNextBlink();
   }
 
   function loadSettings() {
@@ -142,14 +150,26 @@
     dom.langSelect.value = settings.lang;
     dom.apiKeyInput.value = settings.apiKey || '';
     dom.personaInput.value = settings.persona || DEFAULT_SETTINGS.persona;
+    if (dom.didApiKeyInput) {
+      dom.didApiKeyInput.value = settings.didApiKey || '';
+    }
 
     dom.muteBtn.setAttribute('aria-pressed', String(settings.muted));
     dom.muteIconOn.hidden = settings.muted;
     dom.muteIconOff.hidden = !settings.muted;
 
     const hasApiKey = Boolean(settings.apiKey && settings.apiKey.trim());
-    dom.modeBadge.textContent = hasApiKey ? 'Gemini IA activo' : 'Modo local';
-    dom.modeBadge.classList.toggle('is-ai', hasApiKey);
+    const hasDidKey = Boolean(settings.didApiKey && settings.didApiKey.trim());
+    if (hasApiKey && hasDidKey) {
+      dom.modeBadge.textContent = 'Gemini + D-ID';
+    } else if (hasApiKey) {
+      dom.modeBadge.textContent = 'Gemini IA activo';
+    } else if (hasDidKey) {
+      dom.modeBadge.textContent = 'D-ID video activo';
+    } else {
+      dom.modeBadge.textContent = 'Modo local animado';
+    }
+    dom.modeBadge.classList.toggle('is-ai', hasApiKey || hasDidKey);
   }
 
   function setState(nextState, customSubtitle) {
@@ -163,6 +183,18 @@
       'aria-label',
       nextState === 'listening' ? 'Detener escucha' : 'Activar micrófono'
     );
+
+    if (nextState !== 'speaking' && dom.avatarMotionLayer) {
+      dom.avatarMotionLayer.style.transform = '';
+    }
+    if (nextState === 'listening') {
+      setAvatarFrame('smile');
+    } else if (nextState === 'thinking' || nextState === 'idle') {
+      stopLipSync();
+      if (!smileTimeout && currentFrame !== 'blink') {
+        setAvatarFrame('idle');
+      }
+    }
   }
 
   function showCaption(label, text) {
@@ -252,6 +284,7 @@
       settings.rate = Number(dom.rateRange.value) || 1.0;
       settings.lang = dom.langSelect.value;
       settings.apiKey = dom.apiKeyInput.value.trim();
+      settings.didApiKey = dom.didApiKeyInput ? dom.didApiKeyInput.value.trim() : '';
       settings.persona = dom.personaInput.value.trim() || DEFAULT_SETTINGS.persona;
       saveSettings();
       dom.settingsBackdrop.hidden = true;
@@ -335,8 +368,91 @@
     return list[0] || null;
   }
 
-  function speakText(text) {
-    if (settings.muted || !('speechSynthesis' in window)) {
+  // Control de fotogramas faciales (idle, blink, talk_open, talk_o, smile)
+  function setAvatarFrame(name) {
+    if (!dom.avatarFrameLayers || dom.avatarFrameLayers.length === 0) return;
+    currentFrame = name;
+    dom.avatarFrameLayers.forEach((img) => {
+      img.classList.toggle('is-active', img.dataset.frame === name);
+    });
+  }
+
+  function scheduleNextBlink() {
+    window.clearTimeout(blinkTimer);
+    const delayMs = 3100 + Math.random() * 2600;
+    blinkTimer = window.setTimeout(() => {
+      if (currentState !== 'speaking' && dom.avatarVideo.hidden) {
+        const previous = currentFrame === 'blink' ? 'idle' : currentFrame;
+        setAvatarFrame('blink');
+        window.setTimeout(() => {
+          if (currentState !== 'speaking') {
+            setAvatarFrame(currentState === 'listening' ? 'smile' : previous);
+          }
+        }, 145);
+      }
+      scheduleNextBlink();
+    }, delayMs);
+  }
+
+  function pickVisemeForText(fullText, charIndex) {
+    const slice = (fullText || '').slice(charIndex, charIndex + 3).toLowerCase();
+    if (!slice || /^[\s.,;:!?¿¡]+$/.test(slice[0])) return 'idle';
+    if (/[ouóú]/.test(slice[0])) return 'talk_o';
+    if (/[aeiáéí]/.test(slice[0])) return 'talk_open';
+    if (/[ouóú]/.test(slice)) return 'talk_o';
+    return 'talk_open';
+  }
+
+  function startLipSync(text) {
+    stopLipSync();
+    lastBoundaryAt = 0;
+    const sequence = ['talk_open', 'idle', 'talk_o', 'talk_open', 'talk_open', 'idle', 'talk_o'];
+    let step = 0;
+
+    setAvatarFrame('talk_open');
+    lipSyncTimer = window.setInterval(() => {
+      if (currentState !== 'speaking') {
+        stopLipSync();
+        return;
+      }
+      // Si el navegador está disparando eventos onboundary recientes, respetamos su ritmo
+      if (Date.now() - lastBoundaryAt < 240) return;
+
+      const nextFrame = sequence[step % sequence.length];
+      step += 1;
+      setAvatarFrame(nextFrame);
+    }, 155);
+  }
+
+  function stopLipSync() {
+    if (lipSyncTimer) {
+      window.clearInterval(lipSyncTimer);
+      lipSyncTimer = null;
+    }
+  }
+
+  function showBriefSmile(durationMs = 1500) {
+    window.clearTimeout(smileTimeout);
+    setAvatarFrame('smile');
+    smileTimeout = window.setTimeout(() => {
+      smileTimeout = null;
+      if (currentState === 'idle') setAvatarFrame('idle');
+    }, durationMs);
+  }
+
+  async function speakText(text) {
+    if (settings.muted) {
+      setState('idle');
+      return;
+    }
+
+    // Si hay clave API de D-ID configurada, intentamos generar video con lip-sync real
+    if (settings.didApiKey && settings.didApiKey.trim()) {
+      const played = await trySpeakWithDID(text);
+      if (played) return;
+    }
+
+    if (!('speechSynthesis' in window)) {
       setState('idle');
       return;
     }
@@ -353,20 +469,109 @@
     utterance.rate = settings.rate;
     utterance.pitch = 1.02;
 
-    utterance.onstart = () => setState('speaking');
-    utterance.onend = () => {
-      if (currentState === 'speaking') setState('idle');
+    utterance.onstart = () => {
+      setState('speaking');
+      startLipSync(text);
     };
+
+    utterance.onboundary = (event) => {
+      if (currentState !== 'speaking') return;
+      lastBoundaryAt = Date.now();
+      const viseme = pickVisemeForText(text, event.charIndex || 0);
+      setAvatarFrame(viseme);
+    };
+
+    utterance.onend = () => {
+      stopLipSync();
+      if (currentState === 'speaking') {
+        setState('idle');
+        showBriefSmile(1600);
+      }
+    };
+
     utterance.onerror = () => {
+      stopLipSync();
       if (currentState === 'speaking') setState('idle');
     };
 
     window.speechSynthesis.speak(utterance);
   }
 
+  async function trySpeakWithDID(text) {
+    try {
+      const authHeader = `Basic ${settings.didApiKey.trim()}`;
+      const avatarBlob = await fetch('assets/avatar.png').then((r) => r.blob());
+      const formData = new FormData();
+      formData.append('image', avatarBlob, 'avatar.png');
+
+      const uploadRes = await fetch('https://api.d-id.com/images', {
+        method: 'POST',
+        headers: { Authorization: authHeader },
+        body: formData,
+      });
+      if (!uploadRes.ok) throw new Error('Error subiendo imagen a D-ID');
+      const uploadData = await uploadRes.json();
+
+      const talkRes = await fetch('https://api.d-id.com/talks', {
+        method: 'POST',
+        headers: {
+          Authorization: authHeader,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          source_url: uploadData.url,
+          script: {
+            type: 'text',
+            input: text,
+            provider: {
+              type: 'microsoft',
+              voice_id: 'es-EC-AndreaNeural',
+            },
+          },
+        }),
+      });
+      if (!talkRes.ok) throw new Error('Error creando video en D-ID');
+      const talkData = await talkRes.json();
+
+      for (let i = 0; i < 20; i += 1) {
+        await delay(1200);
+        const pollRes = await fetch(`https://api.d-id.com/talks/${talkData.id}`, {
+          headers: { Authorization: authHeader },
+        });
+        const pollData = await pollRes.json();
+        if (pollData.status === 'done' && pollData.result_url) {
+          dom.avatarVideo.src = pollData.result_url;
+          dom.avatarVideo.muted = false;
+          dom.avatarVideo.hidden = false;
+          setState('speaking');
+          dom.avatarVideo.onended = () => {
+            dom.avatarVideo.hidden = true;
+            dom.avatarVideo.src = '';
+            setState('idle');
+            showBriefSmile(1500);
+          };
+          await dom.avatarVideo.play();
+          return true;
+        }
+        if (pollData.status === 'error') break;
+      }
+      throw new Error('Tiempo agotado esperando video D-ID');
+    } catch {
+      showAlert('No se pudo generar el video en D-ID. Usando animación facial local.');
+      dom.avatarVideo.hidden = true;
+      return false;
+    }
+  }
+
   function stopSpeaking() {
+    stopLipSync();
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+    }
+    if (dom.avatarVideo && !dom.avatarVideo.hidden) {
+      dom.avatarVideo.pause();
+      dom.avatarVideo.hidden = true;
+      dom.avatarVideo.src = '';
     }
     if (currentState === 'speaking') {
       setState('idle');
@@ -528,6 +733,13 @@
       }
 
       document.documentElement.style.setProperty('--audio-level', level.toFixed(3));
+
+      if (currentState === 'speaking' && dom.avatarMotionLayer && dom.avatarVideo.hidden) {
+        const tilt = Math.sin(animPhase * 0.9) * 1.4 + Math.cos(animPhase * 0.45) * 0.8;
+        const nod = Math.sin(animPhase * 1.8) * (1.5 + level * 2.2);
+        const scale = 1.045 + level * 0.02;
+        dom.avatarMotionLayer.style.transform = `scale(${scale.toFixed(3)}) translateY(${nod.toFixed(2)}px) rotate(${tilt.toFixed(2)}deg)`;
+      }
 
       const color =
         currentState === 'listening'

@@ -44,7 +44,14 @@
           <div class="aura-ring aura-ring--outer" aria-hidden="true"></div>
           <div class="aura-ring aura-ring--inner" aria-hidden="true"></div>
           <button id="avatarMicTrigger" class="avatar-frame" type="button" aria-label="Tocar para hablar con Aria">
-            <img src="assets/avatar.png" alt="Retrato de Aria, asistente virtual de voz" class="avatar-img" id="avatarImg">
+            <div class="avatar-motion-layer" id="avatarMotionLayer">
+              <img src="assets/avatar.png" alt="Retrato de Aria, asistente virtual de voz" class="avatar-img avatar-frame-layer is-active" data-frame="idle" id="avatarImg">
+              <img src="assets/avatar_blink.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="blink">
+              <img src="assets/avatar_talk_open.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_open">
+              <img src="assets/avatar_talk_o.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_o">
+              <img src="assets/avatar_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="smile">
+              <video id="avatarVideo" class="avatar-video" playsinline muted hidden></video>
+            </div>
             <span class="avatar-vignette" aria-hidden="true"></span>
           </button>
         </div>
@@ -191,6 +198,12 @@
           <div class="field">
             <label for="personaInput" class="field-label">Instrucción del asistente (opcional)</label>
             <textarea id="personaInput" class="field-input field-textarea" rows="2" placeholder="Ej: Responde siempre de forma breve, cálida y en español de Ecuador."></textarea>
+          </div>
+
+          <div class="field field--separator">
+            <label for="didApiKeyInput" class="field-label">Clave API de D-ID para video (opcional)</label>
+            <input id="didApiKeyInput" class="field-input" type="password" placeholder="Pega tu clave de D-ID si deseas video MP4" autocomplete="off">
+            <p class="field-help">Sin esta clave, Aria ya mueve los labios, parpadea y gesticula localmente con sus fotogramas animados. La clave solo se guarda en tu navegador.</p>
           </div>
         </div>
 

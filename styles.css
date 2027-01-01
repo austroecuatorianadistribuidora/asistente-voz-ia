@@ -244,27 +244,63 @@ textarea:focus-visible {
   transform: scale(0.985);
 }
 
+.avatar-motion-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 62%;
+  will-change: transform;
+  transition: transform 0.22s ease-out;
+}
+
 .avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center 22%;
   display: block;
-  transform: scale(1.02);
-  transition: transform 0.6s var(--ease-out), filter 0.4s var(--ease-out);
+}
+
+.avatar-frame-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease-out, filter 0.4s var(--ease-out);
+  pointer-events: none;
+}
+
+.avatar-frame-layer.is-active {
+  opacity: 1;
+}
+
+.avatar-frame-layer[data-frame="blink"],
+.avatar-frame-layer[data-frame="smile"] {
+  transition: opacity 0.09s ease-in-out, filter 0.4s var(--ease-out);
+}
+
+.avatar-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  z-index: 2;
+  background: var(--bg-elevated);
 }
 
 .avatar-vignette {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.36);
   pointer-events: none;
+  z-index: 3;
 }
 
 /* Estados visuales del avatar */
-body[data-state="idle"] .avatar-img {
-  animation: gentle-breathe 6s ease-in-out infinite;
+body[data-state="idle"] .avatar-motion-layer {
+  animation: gentle-breathe 6.2s ease-in-out infinite;
 }
 
 body[data-state="listening"] .aura-ring--inner {
@@ -280,14 +316,22 @@ body[data-state="listening"] .avatar-frame {
   box-shadow: 0 28px 80px rgba(62, 168, 155, 0.18), 0 12px 30px rgba(0, 0, 0, 0.55);
 }
 
+body[data-state="listening"] .avatar-motion-layer {
+  animation: attentive-listen 3.4s ease-in-out infinite;
+}
+
 body[data-state="thinking"] .aura-ring--inner {
   border-color: var(--accent-think);
   border-top-color: transparent;
   animation: slow-spin 1.4s linear infinite;
 }
 
-body[data-state="thinking"] .avatar-img {
-  filter: saturate(0.88) brightness(0.96);
+body[data-state="thinking"] .avatar-frame-layer {
+  filter: saturate(0.9) brightness(0.96);
+}
+
+body[data-state="thinking"] .avatar-motion-layer {
+  animation: thoughtful-tilt 4s ease-in-out infinite;
 }
 
 body[data-state="speaking"] .aura-ring--inner {
@@ -303,16 +347,30 @@ body[data-state="speaking"] .avatar-frame {
   box-shadow: 0 28px 85px rgba(217, 160, 102, 0.2), 0 12px 30px rgba(0, 0, 0, 0.55);
 }
 
-body[data-state="speaking"] .avatar-img {
-  transform: scale(calc(1.02 + var(--audio-level) * 0.025));
-}
-
 @keyframes gentle-breathe {
   0%, 100% {
-    transform: scale(1.02);
+    transform: scale(1.03) translateY(0);
   }
   50% {
-    transform: scale(1.045);
+    transform: scale(1.055) translateY(-1.5px);
+  }
+}
+
+@keyframes attentive-listen {
+  0%, 100% {
+    transform: scale(1.05) rotate(-0.7deg) translateY(-1px);
+  }
+  50% {
+    transform: scale(1.065) rotate(0.9deg) translateY(-2.5px);
+  }
+}
+
+@keyframes thoughtful-tilt {
+  0%, 100% {
+    transform: scale(1.035) rotate(1.1deg) translateY(-1px);
+  }
+  50% {
+    transform: scale(1.045) rotate(-0.8deg) translateY(0.5px);
   }
 }
 
