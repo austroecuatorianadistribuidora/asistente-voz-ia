@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aria-voice-v4';
+const CACHE_NAME = 'aria-voice-v5';
 const STATIC_IMAGES = [
   './assets/avatar.png',
   './assets/avatar_blink.jpg',

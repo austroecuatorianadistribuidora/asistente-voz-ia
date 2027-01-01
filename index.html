@@ -16,16 +16,39 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body data-state="idle">
   <div class="app-shell">
-    <!-- Barra superior minimalista -->
+    <!-- Retrato animado a pantalla completa (estilo videollamada) -->
+    <div class="call-viewport" id="avatarStage">
+      <button id="avatarMicTrigger" class="avatar-frame" type="button" aria-label="Tocar para hablar con Aria">
+        <div class="avatar-motion-layer" id="avatarMotionLayer">
+          <img src="assets/avatar.png" alt="Retrato de Aria, asistente virtual de voz" class="avatar-img avatar-frame-layer is-active" data-frame="idle" id="avatarImg">
+          <img src="assets/avatar_blink.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="blink">
+          <img src="assets/avatar_talk_closed.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_closed">
+          <img src="assets/avatar_talk_open.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_open">
+          <img src="assets/avatar_talk_wide.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_wide">
+          <img src="assets/avatar_talk_o.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_o">
+          <img src="assets/avatar_talk_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_smile">
+          <img src="assets/avatar_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="smile">
+          <img src="assets/avatar_look_side.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="look_side">
+          <video id="avatarVideo" class="avatar-video" playsinline muted hidden></video>
+        </div>
+      </button>
+      <div class="call-scrim call-scrim--top" aria-hidden="true"></div>
+      <div class="call-scrim call-scrim--bottom" aria-hidden="true"></div>
+      <div class="call-state-glow" aria-hidden="true"></div>
+    </div>
+
+    <!-- Barra superior flotante minimalista -->
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-name">Aria</span>
-        <span class="brand-divider" aria-hidden="true"></span>
-        <span class="brand-role">Asistente de voz</span>
+      <div class="brand-pill">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <span class="brand-name">Aria</span>
+          <span class="brand-state" id="statusTitle">¿En qué puedo ayudarte?</span>
+        </div>
       </div>
 
       <div class="topbar-actions">
@@ -44,57 +67,32 @@
       </div>
     </header>
 
-    <!-- Escenario principal centrado -->
-    <main class="stage">
-      <div class="stage-content">
-        <!-- Avatar IA con anillos reactivos al audio -->
-        <div class="avatar-stage" id="avatarStage">
-          <div class="aura-ring aura-ring--outer" aria-hidden="true"></div>
-          <div class="aura-ring aura-ring--inner" aria-hidden="true"></div>
-          <button id="avatarMicTrigger" class="avatar-frame" type="button" aria-label="Tocar para hablar con Aria">
-            <div class="avatar-motion-layer" id="avatarMotionLayer">
-              <img src="assets/avatar.png" alt="Retrato de Aria, asistente virtual de voz" class="avatar-img avatar-frame-layer is-active" data-frame="idle" id="avatarImg">
-              <img src="assets/avatar_blink.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="blink">
-              <img src="assets/avatar_talk_closed.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_closed">
-              <img src="assets/avatar_talk_open.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_open">
-              <img src="assets/avatar_talk_wide.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_wide">
-              <img src="assets/avatar_talk_o.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_o">
-              <img src="assets/avatar_talk_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_smile">
-              <img src="assets/avatar_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="smile">
-              <img src="assets/avatar_look_side.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="look_side">
-              <video id="avatarVideo" class="avatar-video" playsinline muted hidden></video>
-            </div>
-            <span class="avatar-vignette" aria-hidden="true"></span>
-          </button>
-        </div>
+    <!-- HUD inferior flotante estilo videollamada -->
+    <main class="call-hud">
+      <div class="hud-feedback" aria-live="polite">
+        <p class="status-subtitle sr-only" id="statusSubtitle">Presiona el micrófono o la barra espaciadora para hablar.</p>
 
-        <!-- Estado y respuesta activa -->
-        <div class="status-block" aria-live="polite">
-          <h1 class="status-title" id="statusTitle">¿En qué puedo ayudarte?</h1>
-          <p class="status-subtitle" id="statusSubtitle">Presiona el micrófono o la barra espaciadora para hablar.</p>
-        </div>
-
-        <!-- Visualizador minimalista de onda de audio -->
-        <div class="visualizer-wrap" aria-hidden="true">
-          <canvas id="waveformCanvas" width="360" height="52"></canvas>
-        </div>
-
-        <!-- Subtítulo en vivo de lo escuchado o respondido -->
+        <!-- Subtítulo en vivo flotante -->
         <div class="caption-box" id="captionBox" hidden>
           <p class="caption-label" id="captionLabel"></p>
           <p class="caption-text" id="captionText"></p>
         </div>
 
-        <!-- Sugerencias rápidas -->
+        <!-- Visualizador minimalista de onda de audio -->
+        <div class="visualizer-wrap" aria-hidden="true">
+          <canvas id="waveformCanvas" width="360" height="36"></canvas>
+        </div>
+
+        <!-- Aviso de error/estado de compatibilidad -->
+        <p class="inline-alert" id="inlineAlert" role="alert" hidden></p>
+
+        <!-- Sugerencias rápidas en una sola fila deslizable -->
         <div class="quick-prompts" id="quickPrompts" aria-label="Preguntas rápidas">
           <button class="chip-btn chip-btn--accent" type="button" data-demo="true">Probar voz y gestos</button>
           <button class="chip-btn" type="button" data-prompt="¿Qué hora y fecha es en Ecuador?">Hora y fecha</button>
           <button class="chip-btn" type="button" data-prompt="¿Qué puedes hacer por mí?">¿Qué puedes hacer?</button>
           <button class="chip-btn" type="button" data-prompt="Cuéntame un dato curioso">Dato curioso</button>
         </div>
-
-        <!-- Aviso de error/estado de compatibilidad -->
-        <p class="inline-alert" id="inlineAlert" role="alert" hidden></p>
       </div>
 
       <!-- Barra inferior de controles (Voz + Texto) -->
@@ -230,6 +228,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
