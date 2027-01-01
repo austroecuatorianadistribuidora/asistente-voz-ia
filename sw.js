@@ -1,10 +1,14 @@
-const CACHE_NAME = 'aria-voice-v3';
+const CACHE_NAME = 'aria-voice-v4';
 const STATIC_IMAGES = [
   './assets/avatar.png',
   './assets/avatar_blink.jpg',
+  './assets/avatar_talk_closed.jpg',
   './assets/avatar_talk_open.jpg',
+  './assets/avatar_talk_wide.jpg',
   './assets/avatar_talk_o.jpg',
+  './assets/avatar_talk_smile.jpg',
   './assets/avatar_smile.jpg',
+  './assets/avatar_look_side.jpg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,7 +33,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Imágenes del rostro: caché primero para que los fotogramas cambien al instante
+  // Imágenes del rostro: caché primero para que los 9 fotogramas cambien al instante
   if (url.pathname.includes('/assets/')) {
     event.respondWith(
       caches.match(request).then((cached) => {

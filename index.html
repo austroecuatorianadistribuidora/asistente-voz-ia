@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body data-state="idle">
   <div class="app-shell">
@@ -55,9 +55,13 @@
             <div class="avatar-motion-layer" id="avatarMotionLayer">
               <img src="assets/avatar.png" alt="Retrato de Aria, asistente virtual de voz" class="avatar-img avatar-frame-layer is-active" data-frame="idle" id="avatarImg">
               <img src="assets/avatar_blink.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="blink">
+              <img src="assets/avatar_talk_closed.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_closed">
               <img src="assets/avatar_talk_open.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_open">
+              <img src="assets/avatar_talk_wide.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_wide">
               <img src="assets/avatar_talk_o.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_o">
+              <img src="assets/avatar_talk_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="talk_smile">
               <img src="assets/avatar_smile.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="smile">
+              <img src="assets/avatar_look_side.jpg" alt="" aria-hidden="true" class="avatar-img avatar-frame-layer" data-frame="look_side">
               <video id="avatarVideo" class="avatar-video" playsinline muted hidden></video>
             </div>
             <span class="avatar-vignette" aria-hidden="true"></span>
@@ -226,6 +230,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

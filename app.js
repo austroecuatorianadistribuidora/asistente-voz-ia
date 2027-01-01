@@ -213,7 +213,10 @@
     }
     if (nextState === 'listening') {
       setAvatarFrame('smile');
-    } else if (nextState === 'thinking' || nextState === 'idle') {
+    } else if (nextState === 'thinking') {
+      stopLipSync();
+      setAvatarFrame('look_side');
+    } else if (nextState === 'idle') {
       stopLipSync();
       if (!smileTimeout && currentFrame !== 'blink') {
         setAvatarFrame('idle');
@@ -421,7 +424,9 @@
     return list[0] || null;
   }
 
-  // Control de fotogramas faciales (idle, blink, talk_open, talk_o, smile)
+  // Motor facial de 9 fotogramas:
+  // idle, blink, talk_closed (M/B/P), talk_open (I/general), talk_wide (A/E),
+  // talk_o (O/U), talk_smile (habla cálida), smile (sonrisa), look_side (pensando)
   function setAvatarFrame(name) {
     if (!dom.avatarFrameLayers || dom.avatarFrameLayers.length === 0) return;
     currentFrame = name;
@@ -430,18 +435,41 @@
     });
   }
 
+  function runBlink(restoreFrame, isDouble = false) {
+    setAvatarFrame('blink');
+    window.setTimeout(() => {
+      if (currentState !== 'speaking') {
+        setAvatarFrame(restoreFrame);
+      } else {
+        setAvatarFrame('talk_closed');
+      }
+      if (isDouble) {
+        window.setTimeout(() => {
+          setAvatarFrame('blink');
+          window.setTimeout(() => {
+            setAvatarFrame(currentState === 'speaking' ? 'talk_open' : restoreFrame);
+          }, 95);
+        }, 125);
+      }
+    }, 115);
+  }
+
   function scheduleNextBlink() {
     window.clearTimeout(blinkTimer);
-    const delayMs = 2400 + Math.random() * 2000;
+    const isSpeakingNow = currentState === 'speaking';
+    const delayMs = isSpeakingNow ? 2800 + Math.random() * 2400 : 2200 + Math.random() * 2100;
     blinkTimer = window.setTimeout(() => {
-      if (currentState !== 'speaking' && dom.avatarVideo && dom.avatarVideo.hidden) {
-        const previous = currentFrame === 'blink' ? 'idle' : currentFrame;
-        setAvatarFrame('blink');
-        window.setTimeout(() => {
-          if (currentState !== 'speaking') {
-            setAvatarFrame(currentState === 'listening' ? 'smile' : previous);
-          }
-        }, 155);
+      if (dom.avatarVideo && dom.avatarVideo.hidden) {
+        const doubleBlink = !isSpeakingNow && Math.random() < 0.22;
+        const restore =
+          currentState === 'listening'
+            ? 'smile'
+            : currentState === 'thinking'
+              ? 'look_side'
+              : currentFrame === 'blink'
+                ? 'idle'
+                : currentFrame;
+        runBlink(restore, doubleBlink);
       }
       scheduleNextBlink();
     }, delayMs);
@@ -449,47 +477,137 @@
 
   function scheduleIdleSmile() {
     window.clearTimeout(idleSmileTimer);
-    const delayMs = 7500 + Math.random() * 5500;
+    const delayMs = 6800 + Math.random() * 5200;
     idleSmileTimer = window.setTimeout(() => {
       if (currentState === 'idle' && dom.avatarVideo && dom.avatarVideo.hidden) {
-        showBriefSmile(2200);
+        if (Math.random() < 0.65) {
+          showBriefSmile(2100);
+        } else {
+          // Breve mirada pensativa lateral y regreso natural al usuario
+          setAvatarFrame('look_side');
+          window.setTimeout(() => {
+            if (currentState === 'idle') setAvatarFrame('idle');
+          }, 1250);
+        }
       }
       scheduleIdleSmile();
     }, delayMs);
   }
 
+  function isWarmWord(word) {
+    return /^(hola|gracias|claro|listo|lista|perfecto|gusto|alegra|bien|genial|excelente|encanta|sonreir|sonreír|amable|feliz|sí|si\b)/i.test(
+      (word || '').replace(/[¿¡!?.,;:]/g, '')
+    );
+  }
+
+  function buildVisemeTimeline(text, rate = 1) {
+    const tokens = [];
+    const safeRate = Math.max(0.7, Number(rate) || 1);
+    const speed = 1 / safeRate;
+    const words = (text || '').split(/(\s+)/);
+
+    let charCursor = 0;
+    words.forEach((segment) => {
+      if (!segment) return;
+      if (/^\s+$/.test(segment)) {
+        tokens.push({ frame: 'talk_closed', ms: Math.round(70 * speed), charIndex: charCursor });
+        charCursor += segment.length;
+        return;
+      }
+
+      const warm = isWarmWord(segment) || segment.includes('!');
+      const clean = segment.toLowerCase();
+
+      for (let i = 0; i < clean.length; i += 1) {
+        const ch = clean[i];
+        const idx = charCursor + i;
+
+        if (/[.?!]/.test(ch)) {
+          tokens.push({ frame: warm ? 'smile' : 'idle', ms: Math.round(240 * speed), charIndex: idx });
+        } else if (/[,;:]/.test(ch)) {
+          tokens.push({ frame: 'talk_closed', ms: Math.round(150 * speed), charIndex: idx });
+        } else if (/[mbp]/.test(ch)) {
+          tokens.push({ frame: 'talk_closed', ms: Math.round(85 * speed), charIndex: idx });
+        } else if (/[ouóúw]/.test(ch)) {
+          tokens.push({ frame: 'talk_o', ms: Math.round(105 * speed), charIndex: idx });
+        } else if (/[aá]/.test(ch)) {
+          tokens.push({ frame: warm ? 'talk_smile' : 'talk_wide', ms: Math.round(110 * speed), charIndex: idx });
+        } else if (/[eé]/.test(ch)) {
+          tokens.push({ frame: warm ? 'talk_smile' : 'talk_open', ms: Math.round(95 * speed), charIndex: idx });
+        } else if (/[iíy]/.test(ch)) {
+          tokens.push({ frame: warm ? 'talk_smile' : 'talk_open', ms: Math.round(85 * speed), charIndex: idx });
+        } else if (/[fv]/.test(ch)) {
+          tokens.push({ frame: 'talk_closed', ms: Math.round(75 * speed), charIndex: idx });
+        } else if (i % 2 === 0) {
+          tokens.push({ frame: warm ? 'talk_smile' : 'talk_open', ms: Math.round(70 * speed), charIndex: idx });
+        }
+      }
+
+      charCursor += segment.length;
+    });
+
+    // Comprimimos visemas repetidos seguidos para evitar rigidez y suavizar co-articulación
+    const compact = [];
+    tokens.forEach((tok) => {
+      const prev = compact[compact.length - 1];
+      if (prev && prev.frame === tok.frame && prev.ms + tok.ms <= 260) {
+        prev.ms += tok.ms;
+      } else {
+        compact.push(tok);
+      }
+    });
+    return compact;
+  }
+
+  let activeTimeline = [];
+  let activeTimelineIdx = 0;
+
   function pickVisemeForText(fullText, charIndex) {
-    const slice = (fullText || '').slice(charIndex, charIndex + 3).toLowerCase();
+    const slice = (fullText || '').slice(charIndex, charIndex + 4).toLowerCase();
     if (!slice || /^[\s.,;:!?¿¡]+$/.test(slice[0])) return 'idle';
+    if (/[mbpfv]/.test(slice[0])) return 'talk_closed';
     if (/[ouóú]/.test(slice[0])) return 'talk_o';
-    if (/[aeiáéí]/.test(slice[0])) return 'talk_open';
+    if (/[aá]/.test(slice[0])) return 'talk_wide';
+    if (/[eéií]/.test(slice[0])) return 'talk_open';
     if (/[ouóú]/.test(slice)) return 'talk_o';
+    if (/[aá]/.test(slice)) return 'talk_wide';
     return 'talk_open';
+  }
+
+  function stepVisemeTimeline() {
+    if (currentState !== 'speaking') {
+      stopLipSync();
+      return;
+    }
+    if (activeTimeline.length === 0) return;
+
+    const item = activeTimeline[activeTimelineIdx % activeTimeline.length];
+    activeTimelineIdx += 1;
+
+    // Respetamos el parpadeo en curso si coincide un fotograma
+    if (currentFrame !== 'blink') {
+      setAvatarFrame(item.frame);
+    }
+
+    lipSyncTimer = window.setTimeout(stepVisemeTimeline, item.ms);
   }
 
   function startLipSync(text) {
     stopLipSync();
     lastBoundaryAt = 0;
-    const sequence = ['talk_open', 'idle', 'talk_o', 'talk_open', 'talk_open', 'idle', 'talk_o'];
-    let step = 0;
+    activeTimeline = buildVisemeTimeline(text, settings.rate);
+    activeTimelineIdx = 0;
 
-    setAvatarFrame('talk_open');
-    lipSyncTimer = window.setInterval(() => {
-      if (currentState !== 'speaking') {
-        stopLipSync();
-        return;
-      }
-      // Si el navegador está disparando eventos onboundary recientes, respetamos su ritmo
-      if (Date.now() - lastBoundaryAt < 240) return;
-
-      const nextFrame = sequence[step % sequence.length];
-      step += 1;
-      setAvatarFrame(nextFrame);
-    }, 150);
+    if (activeTimeline.length > 0) {
+      stepVisemeTimeline();
+    } else {
+      setAvatarFrame('talk_open');
+    }
   }
 
   function stopLipSync() {
     if (lipSyncTimer) {
+      window.clearTimeout(lipSyncTimer);
       window.clearInterval(lipSyncTimer);
       lipSyncTimer = null;
     }
@@ -497,9 +615,11 @@
       window.clearTimeout(speakFallbackTimer);
       speakFallbackTimer = null;
     }
+    activeTimeline = [];
+    activeTimelineIdx = 0;
   }
 
-  function showBriefSmile(durationMs = 1600) {
+  function showBriefSmile(durationMs = 1700) {
     window.clearTimeout(smileTimeout);
     setAvatarFrame('smile');
     smileTimeout = window.setTimeout(() => {
@@ -554,8 +674,16 @@
     utterance.onboundary = (event) => {
       if (currentState !== 'speaking') return;
       lastBoundaryAt = Date.now();
-      const viseme = pickVisemeForText(text, event.charIndex || 0);
-      setAvatarFrame(viseme);
+      const charIdx = event.charIndex || 0;
+      if (activeTimeline.length > 0) {
+        const matchIdx = activeTimeline.findIndex((t) => t.charIndex >= charIdx);
+        if (matchIdx >= 0) {
+          activeTimelineIdx = matchIdx;
+        }
+      }
+      if (currentFrame !== 'blink') {
+        setAvatarFrame(pickVisemeForText(text, charIdx));
+      }
     };
 
     utterance.onend = () => {
@@ -823,11 +951,24 @@
 
       document.documentElement.style.setProperty('--audio-level', level.toFixed(3));
 
-      if (currentState === 'speaking' && dom.avatarMotionLayer && dom.avatarVideo.hidden) {
-        const tilt = Math.sin(animPhase * 0.9) * 1.4 + Math.cos(animPhase * 0.45) * 0.8;
-        const nod = Math.sin(animPhase * 1.8) * (1.5 + level * 2.2);
-        const scale = 1.045 + level * 0.02;
-        dom.avatarMotionLayer.style.transform = `scale(${scale.toFixed(3)}) translateY(${nod.toFixed(2)}px) rotate(${tilt.toFixed(2)}deg)`;
+      if (currentState === 'speaking' && dom.avatarMotionLayer && dom.avatarVideo && dom.avatarVideo.hidden) {
+        const emphasis =
+          currentFrame === 'talk_wide'
+            ? 1.5
+            : currentFrame === 'talk_smile'
+              ? 1.25
+              : currentFrame === 'talk_o'
+                ? 1.15
+                : 0.7;
+        const tilt =
+          Math.sin(animPhase * 0.72) * 1.9 +
+          Math.cos(animPhase * 0.37) * 1.0 +
+          (currentFrame === 'talk_smile' ? 0.6 : 0);
+        const nod =
+          Math.sin(animPhase * 1.55) * (1.4 + level * 2.1) - emphasis * 1.1;
+        const driftX = Math.sin(animPhase * 0.52) * 1.4;
+        const scale = 1.05 + level * 0.02 + (currentFrame === 'talk_wide' ? 0.008 : 0);
+        dom.avatarMotionLayer.style.transform = `scale(${scale.toFixed(3)}) translate(${driftX.toFixed(2)}px, ${nod.toFixed(2)}px) rotate(${tilt.toFixed(2)}deg)`;
       }
 
       const color =
