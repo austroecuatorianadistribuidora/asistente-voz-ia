@@ -26,6 +26,14 @@ python3 -m http.server 8080
 
 Luego abre `http://localhost:8080` en **Chrome** o **Edge** (recomendados para Web Speech API).
 
+### Usarla en tu celular con micrófono habilitado (PWA)
+
+Los navegadores móviles (**Chrome en Android** y **Safari en iPhone**) bloquean el micrófono en direcciones `http://192.168.x.x`. Para habilitar el micrófono en tu celular necesitas una URL **HTTPS**:
+
+1. **Publicación HTTPS rápida (recomendado):** sube la app a **GitHub Pages**, **Cloudflare Pages**, **Netlify** o **Google Cloud**.
+2. **Túnel HTTPS desde tu computadora:** mientras corres `python3 -m http.server 8080`, abre un túnel HTTPS temporal (por ejemplo `npx cloudflared tunnel --url http://localhost:8080`) y abre el enlace `https://...` en tu celular.
+3. **Instalar como app en el celular:** una vez abierta por HTTPS, pulsa **Agregar a pantalla de inicio**. Gracias a `manifest.json` y `sw.js`, los fotogramas y la interfaz quedan guardados localmente en tu teléfono.
+
 ## Estructura
 
 ```text
@@ -36,7 +44,9 @@ asistente-voz-ia/
 │   ├── avatar_talk_open.jpg# Hablando (boca abierta / A-E-I)
 │   ├── avatar_talk_o.jpg   # Hablando (vocal O-U)
 │   └── avatar_smile.jpg    # Sonrisa cálida
-├── index.html              # Interfaz principal
+├── index.html              # Interfaz principal + etiquetas PWA
+├── manifest.json           # Manifiesto instalable en Android/iPhone
+├── sw.js                   # Caché local (Service Worker)
 ├── styles.css              # Sistema de diseño y animaciones reactivas
 ├── app.js                  # Voz, lip-sync, gestos, visualizador, Gemini y D-ID opcional
 └── README.md

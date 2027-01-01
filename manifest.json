@@ -1,0 +1,20 @@
+{
+  "name": "Aria — Asistente Virtual de Voz",
+  "short_name": "Aria",
+  "description": "Asistente virtual interactivo de voz en español con avatar animado y lip-sync.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1113",
+  "theme_color": "#0f1113",
+  "lang": "es-EC",
+  "icons": [
+    {
+      "src": "assets/avatar.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

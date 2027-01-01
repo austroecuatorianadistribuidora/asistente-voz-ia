@@ -115,6 +115,13 @@
     initVoices();
     startVisualizerLoop();
     scheduleNextBlink();
+    registerServiceWorker();
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
 
   function loadSettings() {
@@ -587,14 +594,28 @@
     }
   }
 
+  function isMobileDevice() {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  }
+
   async function startListening() {
     clearAlert();
     stopSpeaking();
 
+    if (!window.isSecureContext) {
+      showAlert('El micrófono requiere HTTPS o localhost en el celular. Ábrelo desde una URL https:// (por ejemplo, túnel Cloudflare/ngrok o HTTPS local) y vuelve a intentarlo.');
+      return;
+    }
+
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      showAlert('Tu navegador no admite reconocimiento de voz nativo. Puedes probar en Chrome/Edge o escribir tu mensaje abajo.');
+      showAlert('Este navegador no admite reconocimiento de voz nativo. En Android usa Chrome; en iPhone usa Safari actualizado.');
       return;
+    }
+
+    // Desbloqueo suave de síntesis de voz en iOS Safari dentro del gesto del usuario
+    if ('speechSynthesis' in window && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
     }
 
     finalTranscript = '';
@@ -628,7 +649,7 @@
       isRecognizing = false;
       stopMicAnalyser();
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        showAlert('Permiso de micrófono denegado. Habilítalo en tu navegador o escribe tu mensaje.');
+        showAlert('Permiso de micrófono denegado. Actívalo en los permisos del navegador para este sitio.');
       } else if (event.error === 'no-speech') {
         showAlert('No se detectó voz. Intenta acercarte al micrófono y hablar nuevamente.');
       } else if (event.error !== 'aborted') {
@@ -649,7 +670,10 @@
     };
 
     try {
-      await startMicAnalyser();
+      // En móviles, abrir getUserMedia y SpeechRecognition a la vez bloquea el micrófono.
+      if (!isMobileDevice()) {
+        await startMicAnalyser();
+      }
       recognition.start();
     } catch {
       isRecognizing = false;
